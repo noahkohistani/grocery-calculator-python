@@ -1,0 +1,126 @@
+import tkinter as tk
+from tkinter import messagebox, ttk
+import datetime
+
+items = []
+
+# Keywords for validation
+food_keywords = ["apple", "bread", "rice", "meat", "egg"]
+drink_keywords = ["water", "coke", "juice", "milk", "soda"]
+
+def validate_category(name, category):
+    name = name.lower()
+
+    if category == "Food":
+        if any(word in name for word in drink_keywords):
+            return False
+    elif category == "Drinks":
+        if any(word in name for word in food_keywords):
+            return False
+
+    return True
+
+def add_item():
+    name = item_entry.get()
+    category = category_var.get()
+
+    try:
+        price = float(price_entry.get())
+    except:
+        messagebox.showerror("Error", "Enter valid price")
+        return
+
+    if not validate_category(name, category):
+        messagebox.showwarning("Warning", f"{name} does not match category {category}")
+        return
+
+    item = (name, category, price)
+    items.append(item)
+
+    listbox.insert(tk.END, f"{name} ({category}) - ${price:.2f}")
+    update_total()
+
+    item_entry.delete(0, tk.END)
+    price_entry.delete(0, tk.END)
+
+def delete_item():
+    selected = listbox.curselection()
+    if not selected:
+        return
+
+    index = selected[0]
+    listbox.delete(index)
+    items.pop(index)
+    update_total()
+
+def update_total():
+    total = sum(item[2] for item in items)
+    total_label.config(text=f"Total: ${total:.2f}")
+
+def save_data():
+    if not items:
+        return
+
+    with open("transactions.txt", "a") as file:
+        timestamp = datetime.datetime.now()
+        total = sum(item[2] for item in items)
+
+        file.write(f"\n--- {timestamp} | Total: ${total:.2f} ---\n")
+        for name, category, price in items:
+            file.write(f"{name},{category},{price}\n")
+
+    messagebox.showinfo("Saved", "Transaction saved!")
+
+def view_history():
+    try:
+        with open("transactions.txt", "r") as file:
+            history_window = tk.Toplevel(root)
+            history_window.title("Transaction History")
+            history_window.configure(bg="#1e1e1e")
+
+            text = tk.Text(history_window, bg="#1e1e1e", fg="white")
+            text.pack()
+
+            text.insert(tk.END, file.read())
+    except:
+        messagebox.showerror("Error", "No history found")
+
+# GUI Setup
+root = tk.Tk()
+root.title("Advanced Grocery Calculator")
+root.geometry("400x550")
+root.configure(bg="#1e1e1e")
+
+# ttk fix for macOS button bug
+style = ttk.Style()
+style.theme_use("clam")
+
+# Labels & Inputs
+tk.Label(root, text="Item", bg="#1e1e1e", fg="white").grid(row=0, column=0)
+item_entry = tk.Entry(root)
+item_entry.grid(row=0, column=1)
+
+tk.Label(root, text="Price", bg="#1e1e1e", fg="white").grid(row=1, column=0)
+price_entry = tk.Entry(root)
+price_entry.grid(row=1, column=1)
+
+tk.Label(root, text="Category", bg="#1e1e1e", fg="white").grid(row=2, column=0)
+category_var = tk.StringVar(value="Food")
+category_menu = tk.OptionMenu(root, category_var, "Food", "Drinks")
+category_menu.grid(row=2, column=1)
+
+# Buttons (ttk = FIXED)
+ttk.Button(root, text="Add Item", command=add_item).grid(row=3, column=0, columnspan=2)
+ttk.Button(root, text="Delete Selected", command=delete_item).grid(row=4, column=0, columnspan=2)
+ttk.Button(root, text="Save Transaction", command=save_data).grid(row=5, column=0)
+ttk.Button(root, text="View History", command=view_history).grid(row=5, column=1)
+
+# Listbox
+listbox = tk.Listbox(root, width=40, bg="#2e2e2e", fg="white")
+listbox.grid(row=6, column=0, columnspan=2)
+
+# Total
+total_label = tk.Label(root, text="Total: $0.00", font=("Arial", 14), bg="#1e1e1e", fg="white")
+total_label.grid(row=7, column=0, columnspan=2)
+
+root.mainloop()
